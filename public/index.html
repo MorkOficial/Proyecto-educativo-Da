@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101a2a"><meta name="description" content="Tu espacio personal para aprender Ingeniería en Software y Sistemas Computacionales.">
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/styles.css">
+  <title>Estudio · Ingeniería</title>
+</head>
+<body>
+  <aside class="sidebar"><a class="brand" href="#inicio"><span class="brand-mark">E</span><span>Estudio<small>Ingeniería</small></span></a>
+    <nav><a class="nav-link active" href="#inicio">◫ <span>Inicio</span></a><a class="nav-link" href="#curriculo">▤ <span>Currículo</span></a><a class="nav-link" href="#tutor">✳ <span>Tutor personal</span></a><a class="nav-link" href="#progreso">◷ <span>Mi progreso</span></a></nav>
+    <div class="sidebar-note"><span class="live-dot"></span> Tu espacio de aprendizaje<br><small>A tu ritmo, con rigor</small></div>
+  </aside>
+  <main id="inicio">
+    <header class="topbar"><button class="menu-button" aria-label="Abrir menú">☰</button><div><span class="eyebrow">CAMPUS PERSONAL</span><h1>Tu formación, paso a paso</h1></div><button id="install" class="button button-quiet hidden">Instalar app</button></header>
+    <section class="welcome panel"><div><span class="eyebrow">INGENIERÍA EN SOFTWARE Y SISTEMAS</span><h2>Aprende para entender.<br><em>Construye para demostrar.</em></h2><p>Una ruta académica que conecta fundamentos, práctica y proyectos reales.</p><a class="button" href="#curriculo">Explorar mi currículo <span>→</span></a></div><div class="welcome-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="core">∑</div><span class="chip chip-a">01 · Fundamentos</span><span class="chip chip-b">05 · Proyectos</span><span class="chip chip-c">∞ · Curiosidad</span></div></section>
+    <section class="stats"><article class="stat panel"><span class="stat-icon">▦</span><span class="eyebrow">ASIGNATURAS</span><strong id="course-count">—</strong><small>en tu ruta académica</small></article><article class="stat panel"><span class="stat-icon">◉</span><span class="eyebrow">CLASES</span><strong id="lesson-count">—</strong><small>listas para explorar</small></article><article class="stat panel"><span class="stat-icon">✓</span><span class="eyebrow">COMPETENCIAS</span><strong id="progress-count">0</strong><small>actividades completadas</small></article></section>
+    <section id="curriculo" class="section"><div class="section-heading"><div><span class="eyebrow">RUTA FORMATIVA</span><h2>Empieza por los fundamentos</h2></div><span class="section-meta">SEMESTRE 01 — 02</span></div><div id="courses" class="course-grid"></div></section>
+    <section id="progreso" class="section two-column"><div><div class="section-heading"><div><span class="eyebrow">CONTINUIDAD</span><h2>Tu avance</h2></div></div><div class="panel progress-panel"><div class="progress-ring"><span id="progress-percent">0%</span></div><div><strong>El dominio se construye practicando.</strong><p>Registra una actividad completada desde una asignatura para ver crecer tu recorrido.</p></div></div></div><div id="tutor" class="tutor panel"><div class="tutor-heading"><div class="tutor-avatar">✳</div><div><span class="eyebrow">TUTOR PERSONAL</span><h2>¿Qué quieres comprender?</h2></div></div><div id="conversation" class="conversation"><p class="message assistant">Cuéntame qué estás estudiando y qué parte te causa curiosidad. Trabajaremos la idea con ejemplos y preguntas.</p></div><form id="ask-form"><label class="sr-only" for="question">Tu pregunta</label><textarea id="question" rows="2" placeholder="Por ejemplo: ¿qué diferencia hay entre programa y proceso?" required></textarea><button class="button" type="submit">Preguntar <span>↑</span></button></form><small class="muted">El modo inicial ayuda a razonar; conecta un proveedor de IA para diálogo generativo.</small></div></section>
+    <footer>Un espacio privado de aprendizaje · Disponible en tus dispositivos</footer>
+  </main><script type="module" src="/app.js"></script>
+</body></html>

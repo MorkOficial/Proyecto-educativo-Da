@@ -1,0 +1,14 @@
+{
+  "name": "estudio-ingenieria",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma personal para aprender Ingeniería en Software y Sistemas Computacionales",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "express": "^5.1.0" }
+}

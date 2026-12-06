@@ -1,0 +1,10 @@
+{
+  "name": "Estudio · Ingeniería",
+  "short_name": "Estudio",
+  "description": "Tu espacio personal para aprender Ingeniería en Software y Sistemas Computacionales.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#101a2a",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
