@@ -1,0 +1,7 @@
+.tutor-adaptation{padding:9px 11px;margin:12px 0 3px;border-left:2px solid rgba(112,223,202,.6);background:rgba(112,223,202,.045);color:#9eafbd;font-size:9px;line-height:1.6}
+.tutor-feedback{display:flex;flex-wrap:wrap;gap:5px;margin:-4px 0 8px 2px}
+.tutor-feedback button{border:0;background:transparent;color:#83cbbb;padding:4px 6px;font:500 9px 'DM Sans';cursor:pointer}
+.tutor-feedback button:hover,.tutor-feedback button:focus-visible{color:#d7fff5;text-decoration:underline}
+.tutor-feedback button:disabled{opacity:.4;cursor:wait}
+.tutor .conversation{scroll-behavior:smooth}
+
