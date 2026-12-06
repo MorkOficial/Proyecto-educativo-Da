@@ -1,6 +1,13 @@
 const $ = (selector) => document.querySelector(selector);
 const getToken = () => localStorage.getItem('study-token') || '';
 let activeSpeechButton = null;
+let voiceEnabled = localStorage.getItem('nora-voice') === 'on';
+const voiceToggle = $('#voice-toggle');
+const voiceStatus = $('#voice-status');
+function updateVoiceToggle() {
+  voiceToggle.setAttribute('aria-pressed', String(voiceEnabled));
+  voiceToggle.textContent = voiceEnabled ? '🔊 Voz activada' : '🔈 Probar voz';
+}
 function stopTutorSpeech() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   if (activeSpeechButton) { activeSpeechButton.dataset.speaking = 'false'; activeSpeechButton.textContent = 'Escuchar'; activeSpeechButton = null; }
@@ -19,6 +26,50 @@ async function getDeviceSpeechVoices() {
     window.speechSynthesis.addEventListener?.('voiceschanged', finish, { once: true });
     window.setTimeout(finish, 1200);
   });
+}
+async function findMexicanVoice() {
+  const voices = await getDeviceSpeechVoices();
+  const mexican = voices.filter(voice => /^es-(mx|419)$/i.test(voice.lang.replace('_', '-')));
+  return mexican.find(item => /yucatan|yucat[aá]n|merida|m[eé]rida/i.test(item.name))
+    || mexican.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')) && /natural|paulina|dalia|helena|sabina|raul|ra[uú]l/i.test(item.name))
+    || mexican.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')))
+    || mexican.find(item => /^es-419$/i.test(item.lang.replace('_', '-')))
+    || null;
+}
+async function speakTutorText(text, button = null) {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    voiceStatus.textContent = 'Este navegador no ofrece lectura en voz alta. Prueba Chrome o Edge actualizado.';
+    return false;
+  }
+  const voice = await findMexicanVoice();
+  if (!voice) {
+    voiceEnabled = false; localStorage.setItem('nora-voice', 'off'); updateVoiceToggle();
+    voiceStatus.textContent = 'No encuentro una voz de México disponible para Chrome. En Windows revisa Configuración → Hora e idioma → Voz y agrega Español (México); luego cierra y abre el navegador.';
+    return false;
+  }
+  stopTutorSpeech();
+  const cleanText = String(text).replace(/\*\*/g, '').replace(/^\s*[-#]+\s*/gm, '').replace(/\n+/g, '. ');
+  const utterance = new SpeechSynthesisUtterance(cleanText);
+  utterance.voice = voice; utterance.lang = voice.lang; utterance.rate = 0.96; utterance.volume = 1;
+  const reset = () => {
+    if (activeSpeechButton === button) activeSpeechButton = null;
+    if (button) { button.dataset.speaking = 'false'; button.textContent = 'Escuchar'; }
+  };
+  utterance.onstart = () => { voiceStatus.textContent = `Nora está hablando con la voz ${voice.name}.`; };
+  utterance.onend = () => { reset(); voiceStatus.textContent = voiceEnabled ? 'Voz lista; leeré también las próximas respuestas.' : 'Prueba de voz terminada.'; };
+  utterance.onerror = event => {
+    reset(); voiceStatus.textContent = `El navegador no pudo reproducir la voz (${event.error || 'error de audio'}). Revisa volumen, salida de audio y permisos del navegador.`;
+  };
+  if (button) { button.dataset.speaking = 'true'; button.textContent = 'Detener audio'; activeSpeechButton = button; }
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.resume();
+  window.speechSynthesis.speak(utterance);
+  window.setTimeout(() => {
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+    reset();
+    voiceStatus.textContent = 'El navegador no inició el audio. Comprueba el volumen y que la salida de sonido esté conectada.';
+  }, 2500);
+  return true;
 }
 async function api(url, options = {}) {
   const response = await fetch(url, { ...options, headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}`, ...options.headers } });
@@ -88,45 +139,34 @@ $('#ask-form').addEventListener('submit', async event => {
   const box = $('#conversation'); box.querySelectorAll('.tutor-feedback').forEach(item => item.remove()); appendMessage('user', message); input.value = '';
   const submit = event.currentTarget.querySelector('button'); submit.disabled = true;
   const thinking = document.createElement('p'); thinking.className = 'message assistant thinking'; thinking.setAttribute('aria-label', 'Nora está preparando su respuesta'); thinking.innerHTML = '<span></span><span></span><span></span>'; box.append(thinking); box.scrollTop = box.scrollHeight;
-  try { const result = await api('/api/tutor', { method: 'POST', body: JSON.stringify({ message }) }); thinking.remove(); appendMessage('assistant', result.answer, true); }
+  try { const result = await api('/api/tutor', { method: 'POST', body: JSON.stringify({ message }) }); thinking.remove(); appendMessage('assistant', result.answer, true); if (voiceEnabled) await speakTutorText(result.answer); }
   catch (error) { thinking.remove(); appendMessage('error', error.message); }
   finally { submit.disabled = false; box.scrollTop = box.scrollHeight; }
 });
+$('#question').addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!$('#ask-form').querySelector('button[type="submit"]').disabled) $('#ask-form').requestSubmit();
+});
+voiceToggle.addEventListener('click', async () => {
+  if (voiceEnabled) {
+    voiceEnabled = false; localStorage.setItem('nora-voice', 'off'); stopTutorSpeech(); updateVoiceToggle();
+    voiceStatus.textContent = 'Lectura automática desactivada. Puedes volver a probarla cuando quieras.';
+    return;
+  }
+  voiceEnabled = true; localStorage.setItem('nora-voice', 'on'); updateVoiceToggle();
+  const started = await speakTutorText('Hola, soy Nora. Ya puedo leerte en voz alta. ¿Qué te gustaría aprender hoy?');
+  if (started) voiceStatus.textContent = 'Probando mi voz…';
+});
+updateVoiceToggle();
 $('#conversation').addEventListener('click', async event => {
   const speechButton = event.target.closest('[data-speak]');
   if (speechButton) {
-    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-      appendMessage('error', 'Este navegador no tiene lectura en voz alta disponible.');
-      return;
-    }
     if (speechButton.dataset.speaking === 'true') {
       stopTutorSpeech();
       return;
     }
-    stopTutorSpeech();
-    const spokenText = speechButton.dataset.speak.replace(/\*\*/g, '').replace(/^\s*[-#]+\s*/gm, '').replace(/\n+/g, '. ');
-    const utterance = new SpeechSynthesisUtterance(spokenText);
-    utterance.lang = 'es-MX';
-    utterance.rate = 0.97;
-    const voices = await getDeviceSpeechVoices();
-    const mexicanVoices = voices.filter(voice => /^es-(mx|419)$/i.test(voice.lang.replace('_', '-')));
-    const voice = mexicanVoices.find(item => /yucatan|yucat[aá]n|merida|m[eé]rida/i.test(item.name))
-      || mexicanVoices.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')) && /natural|paulina|dalia|helena|sabina/i.test(item.name))
-      || mexicanVoices.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')))
-      || mexicanVoices.find(item => /^es-419$/i.test(item.lang.replace('_', '-')));
-    if (!voice) {
-      appendMessage('error', 'No encontré una voz mexicana instalada en este dispositivo. Nora no usará una voz de España. Instala Español (México) en los ajustes de voz del dispositivo y vuelve a intentarlo.');
-      return;
-    }
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    speechButton.dataset.speaking = 'true';
-    speechButton.textContent = 'Detener audio';
-    activeSpeechButton = speechButton;
-    const reset = () => { if (activeSpeechButton === speechButton) activeSpeechButton = null; speechButton.dataset.speaking = 'false'; speechButton.textContent = 'Escuchar'; };
-    utterance.onend = reset;
-    utterance.onerror = reset;
-    window.speechSynthesis.speak(utterance);
+    await speakTutorText(speechButton.dataset.speak, speechButton);
     return;
   }
   const button = event.target.closest('[data-feedback]');
