@@ -39,7 +39,16 @@ test('API requires the private token and supports study CRUD and tutor flow', as
     assert.equal(progress.status, 'completed');
     const tutor = await fetch(`${base}/api/tutor`, { method: 'POST', headers, body: JSON.stringify({ courseId: courses[0].id, message: '¿Qué es un algoritmo?' }) });
     assert.equal(tutor.status, 200);
-    assert.equal((await tutor.json()).mode, 'study-coach');
+    const firstReply = await tutor.json();
+    assert.equal(firstReply.mode, 'study-coach');
+    assert.match(firstReply.answer, /instrucciones para armar/i);
+    const preferences = await (await fetch(`${base}/api/learner-profile`, { headers })).json();
+    assert.equal(preferences.pace, 'brief');
+    const feedback = await fetch(`${base}/api/tutor/feedback`, { method: 'POST', headers, body: JSON.stringify({ feedback: 'simpler' }) });
+    assert.equal(feedback.status, 200);
+    assert.equal((await feedback.json()).profile.pace, 'step-by-step');
+    const adjusted = await fetch(`${base}/api/tutor`, { method: 'POST', headers, body: JSON.stringify({ courseId: courses[0].id, message: '¿Qué es un algoritmo?' }) });
+    assert.match((await adjusted.json()).answer, /Paso 1:/);
     const removed = await fetch(`${base}/api/progress/${progress.id}`, { method: 'DELETE', headers });
     assert.equal(removed.status, 204);
   } finally {
@@ -48,3 +57,4 @@ test('API requires the private token and supports study CRUD and tutor flow', as
     await rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
+
