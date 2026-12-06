@@ -8,7 +8,7 @@ Plataforma privada de aprendizaje de Ingeniería en Software y Sistemas Computac
 - Currículo semilla con fundamentos de programación, sistemas, matemáticas discretas, bases de datos e ingeniería de software.
 - Interfaz adaptable para escritorio y móvil, con manifiesto PWA, caché del shell y sugerencia de instalación.
 - Nora es un tutor local guiado: adapta el ritmo, los ejemplos y la dificultad con feedback guardado en el servidor, sin proveedor externo ni cobro por respuesta. No es un modelo generativo entrenado; se basa en material curricular y reglas pedagógicas locales.
-- Puede leer respuestas en voz alta usando la voz española disponible en cada dispositivo; el audio no sale del navegador.
+- La lectura en voz alta prioriza español de México y voces regionales si el dispositivo ofrece alguna; nunca elige español de España. Si falta esa voz, Nora lo avisa para que instales Español (México). El audio no sale del navegador.
 - El proveedor generativo sigue opcional; al configurarlo, mensajes y contexto se envían a ese servicio y pueden tener un costo.
 - Persistencia JSON atómica en volumen de datos local.
 - Acceso privado con `APP_ACCESS_TOKEN`; la API no queda abierta cuando falta configuración.
