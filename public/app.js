@@ -1,12 +1,15 @@
 const $ = (selector) => document.querySelector(selector);
 const getToken = () => localStorage.getItem('study-token') || '';
 let activeSpeechButton = null;
-let voiceEnabled = localStorage.getItem('nora-voice') === 'on';
+let voiceEnabled = localStorage.getItem('nora-voice-v2') !== 'off';
 const voiceToggle = $('#voice-toggle');
 const voiceStatus = $('#voice-status');
+const voiceInput = $('#voice-input');
+let voiceRecognition = null;
+let voiceListening = false;
 function updateVoiceToggle() {
   voiceToggle.setAttribute('aria-pressed', String(voiceEnabled));
-  voiceToggle.textContent = voiceEnabled ? '🔊 Voz activada' : '🔈 Probar voz';
+  voiceToggle.textContent = voiceEnabled ? '🔊 Voz automática' : '🔈 Activar voz';
 }
 function stopTutorSpeech() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -29,9 +32,10 @@ async function getDeviceSpeechVoices() {
 }
 async function findMexicanVoice() {
   const voices = await getDeviceSpeechVoices();
-  const mexican = voices.filter(voice => /^es-(mx|419)$/i.test(voice.lang.replace('_', '-')));
+  const mexican = voices.filter(voice => voice.localService !== false && /^es-(mx|419)$/i.test(voice.lang.replace('_', '-')));
   return mexican.find(item => /yucatan|yucat[aá]n|merida|m[eé]rida/i.test(item.name))
-    || mexican.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')) && /natural|paulina|dalia|helena|sabina|raul|ra[uú]l/i.test(item.name))
+    || mexican.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')) && /sabina|dalia|helena|paulina|female|femenina/i.test(item.name))
+    || mexican.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')) && /natural/i.test(item.name))
     || mexican.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')))
     || mexican.find(item => /^es-419$/i.test(item.lang.replace('_', '-')))
     || null;
@@ -43,8 +47,8 @@ async function speakTutorText(text, button = null) {
   }
   const voice = await findMexicanVoice();
   if (!voice) {
-    voiceEnabled = false; localStorage.setItem('nora-voice', 'off'); updateVoiceToggle();
-    voiceStatus.textContent = 'No encuentro una voz de México disponible para Chrome. En Windows revisa Configuración → Hora e idioma → Voz y agrega Español (México); luego cierra y abre el navegador.';
+    voiceEnabled = false; localStorage.setItem('nora-voice-v2', 'off'); updateVoiceToggle();
+    voiceStatus.textContent = 'No encuentro una voz de México instalada en este navegador. En Windows revisa Configuración → Hora e idioma → Voz y agrega una voz de Español (México); Nora no usará una voz de España.';
     return false;
   }
   stopTutorSpeech();
@@ -139,6 +143,7 @@ $('#ask-form').addEventListener('submit', async event => {
   const box = $('#conversation'); box.querySelectorAll('.tutor-feedback').forEach(item => item.remove()); appendMessage('user', message); input.value = '';
   const submit = event.currentTarget.querySelector('button'); submit.disabled = true;
   const thinking = document.createElement('p'); thinking.className = 'message assistant thinking'; thinking.setAttribute('aria-label', 'Nora está preparando su respuesta'); thinking.innerHTML = '<span></span><span></span><span></span>'; box.append(thinking); box.scrollTop = box.scrollHeight;
+  if (voiceRecognition && voiceListening) { voiceRecognition.abort(); voiceListening = false; voiceInput.setAttribute('aria-pressed', 'false'); voiceInput.textContent = '🎙 Hablarle'; }
   try { const result = await api('/api/tutor', { method: 'POST', body: JSON.stringify({ message }) }); thinking.remove(); appendMessage('assistant', result.answer, true); if (voiceEnabled) await speakTutorText(result.answer); }
   catch (error) { thinking.remove(); appendMessage('error', error.message); }
   finally { submit.disabled = false; box.scrollTop = box.scrollHeight; }
@@ -150,15 +155,99 @@ $('#question').addEventListener('keydown', event => {
 });
 voiceToggle.addEventListener('click', async () => {
   if (voiceEnabled) {
-    voiceEnabled = false; localStorage.setItem('nora-voice', 'off'); stopTutorSpeech(); updateVoiceToggle();
-    voiceStatus.textContent = 'Lectura automática desactivada. Puedes volver a probarla cuando quieras.';
+    voiceEnabled = false; localStorage.setItem('nora-voice-v2', 'off'); stopTutorSpeech(); updateVoiceToggle();
+    voiceStatus.textContent = 'Lectura automática desactivada. Puedes escuchar una respuesta con “Escuchar” o volver a activar la voz.';
     return;
   }
-  voiceEnabled = true; localStorage.setItem('nora-voice', 'on'); updateVoiceToggle();
+  voiceEnabled = true; localStorage.setItem('nora-voice-v2', 'on'); updateVoiceToggle();
   const started = await speakTutorText('Hola, soy Nora. Ya puedo leerte en voz alta. ¿Qué te gustaría aprender hoy?');
   if (started) voiceStatus.textContent = 'Probando mi voz…';
 });
 updateVoiceToggle();
+if (voiceEnabled) voiceStatus.textContent = 'La lectura está encendida: Nora hablará después de cada respuesta. Usa “Probar sonido de Nora” para verificar el audio.';
+$('#voice-test').addEventListener('click', async () => { await speakTutorText('Hola, soy Nora. ¿Ya me escuchas? Cuando me escribas o me hables, te responderé en voz alta.'); });
+voiceInput.addEventListener('click', () => {
+  if (voiceListening && voiceRecognition) {
+    voiceRecognition.stop();
+    voiceStatus.textContent = 'Termino de escuchar…';
+    return;
+  }
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    voiceStatus.textContent = 'Este navegador no ofrece dictado local. Prueba Chrome actualizado con el paquete de voz español (México); el micrófono del teclado también puede dictar.';
+    return;
+  }
+  const probe = new SpeechRecognition();
+  if (!('processLocally' in probe) || typeof SpeechRecognition.available !== 'function') {
+    voiceStatus.textContent = 'Este navegador aún no permite dictado local en español. Actualiza Chrome o usa el dictado del teclado; Nora no enviará tu audio a un servicio externo.';
+    return;
+  }
+  voiceInput.disabled = true;
+  voiceStatus.textContent = 'Comprobando el paquete de voz español (México) para dictar directamente en tu dispositivo…';
+  (async () => {
+    try {
+      let availability = await SpeechRecognition.available({ langs: ['es-MX'], processLocally: true });
+      if (availability === 'downloadable' && typeof SpeechRecognition.install === 'function') {
+        voiceStatus.textContent = 'Descargando una sola vez el paquete de voz para español (México)…';
+        const installed = await SpeechRecognition.install({ langs: ['es-MX'] });
+        availability = installed ? await SpeechRecognition.available({ langs: ['es-MX'], processLocally: true }) : 'unavailable';
+      }
+      if (availability !== 'available') {
+        voiceStatus.textContent = 'No está disponible el reconocimiento local es-MX en este navegador. No enviaré tu voz por internet; actualiza Chrome y vuelve a probar, o usa el dictado del teclado.';
+        return;
+      }
+      startLocalVoiceRecognition(SpeechRecognition);
+    } catch (error) {
+      voiceStatus.textContent = `No pude preparar el dictado local (${error.message || 'error del navegador'}). Tu audio no se envió a Nora.`;
+    } finally { voiceInput.disabled = false; }
+  })();
+});
+function startLocalVoiceRecognition(SpeechRecognition) {
+  const recognition = new SpeechRecognition();
+  voiceRecognition = recognition;
+  recognition.processLocally = true;
+  recognition.lang = 'es-MX'; recognition.interimResults = true; recognition.continuous = false; recognition.maxAlternatives = 1;
+  let finalTranscript = '';
+  $('#question').value = '';
+  recognition.onstart = () => {
+    voiceListening = true; voiceInput.setAttribute('aria-pressed', 'true'); voiceInput.textContent = '■ Terminar';
+    voiceStatus.textContent = 'Te escucho. Al terminar de hablar enviaré lo que entendí y Nora responderá en voz alta.';
+  };
+  recognition.onresult = event => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const phrase = event.results[i][0]?.transcript || '';
+      if (event.results[i].isFinal) finalTranscript += `${phrase} `;
+      else interim += phrase;
+    }
+    $('#question').value = `${finalTranscript}${interim}`.trimStart();
+    if (interim) voiceStatus.textContent = `Te escucho: “${interim.trim()}”`;
+  };
+  recognition.onerror = event => {
+    const errors = {
+      'not-allowed': 'No tengo permiso para usar el micrófono. Permite el micrófono para este sitio en Chrome y vuelve a tocar “Hablarle”.',
+      'service-not-allowed': 'No está disponible el dictado local. Nora no enviará tu voz a un servicio externo.',
+      'audio-capture': 'No encuentro un micrófono conectado a este dispositivo.',
+      'no-speech': 'No alcancé a escuchar una frase. Toca “Hablarle” e inténtalo de nuevo.',
+      network: 'El reconocimiento local es-MX no pudo iniciar.',
+      'language-not-supported': 'No está instalado el paquete es-MX para el dictado local.'
+    };
+    voiceStatus.textContent = errors[event.error] || `No pude iniciar el dictado (${event.error}).`;
+  };
+  recognition.onend = () => {
+    voiceListening = false; voiceInput.setAttribute('aria-pressed', 'false'); voiceInput.textContent = '🎙 Hablarle';
+    const transcript = finalTranscript.trim();
+    if (transcript) {
+      $('#question').value = transcript;
+      voiceStatus.textContent = 'Enviando tu mensaje…';
+      $('#ask-form').requestSubmit();
+    } else if (!voiceStatus.textContent.startsWith('No ') && !voiceStatus.textContent.includes('permiso') && !voiceStatus.textContent.includes('bloqueó')) {
+      voiceStatus.textContent = 'No recibí una frase completa. Toca “Hablarle” para intentarlo otra vez.';
+    }
+  };
+  try { recognition.start(); }
+  catch { voiceListening = false; voiceInput.setAttribute('aria-pressed', 'false'); voiceInput.textContent = '🎙 Hablarle'; voiceStatus.textContent = 'No pude activar el micrófono. Espera un momento y vuelve a tocar “Hablarle”.'; }
+}
 $('#conversation').addEventListener('click', async event => {
   const speechButton = event.target.closest('[data-speak]');
   if (speechButton) {
