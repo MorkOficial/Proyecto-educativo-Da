@@ -2,6 +2,17 @@ services:
   estudio:
     build: .
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    mem_reservation: 64m
+    cpus: 0.50
+    pids_limit: 128
     env_file: .env
     environment:
       PORT: 3000
@@ -17,3 +28,4 @@ services:
       retries: 3
 volumes:
   estudio_data:
+
