@@ -5,6 +5,21 @@ function stopTutorSpeech() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   if (activeSpeechButton) { activeSpeechButton.dataset.speaking = 'false'; activeSpeechButton.textContent = 'Escuchar'; activeSpeechButton = null; }
 }
+async function getDeviceSpeechVoices() {
+  const current = window.speechSynthesis.getVoices();
+  if (current.length) return current;
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.speechSynthesis.removeEventListener?.('voiceschanged', finish);
+      resolve(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.addEventListener?.('voiceschanged', finish, { once: true });
+    window.setTimeout(finish, 1200);
+  });
+}
 async function api(url, options = {}) {
   const response = await fetch(url, { ...options, headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}`, ...options.headers } });
   if (response.status === 503) throw new Error((await response.json()).error || 'El acceso privado aún no está configurado.');
@@ -93,8 +108,18 @@ $('#conversation').addEventListener('click', async event => {
     const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = 'es-MX';
     utterance.rate = 0.97;
-    const voices = window.speechSynthesis.getVoices();
-    utterance.voice = voices.find(voice => /^es-MX/i.test(voice.lang) && /natural|paulina|dalia|helena|sabina/i.test(voice.name)) || voices.find(voice => /^es-MX/i.test(voice.lang)) || voices.find(voice => /^es/i.test(voice.lang)) || null;
+    const voices = await getDeviceSpeechVoices();
+    const mexicanVoices = voices.filter(voice => /^es-(mx|419)$/i.test(voice.lang.replace('_', '-')));
+    const voice = mexicanVoices.find(item => /yucatan|yucat[aá]n|merida|m[eé]rida/i.test(item.name))
+      || mexicanVoices.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')) && /natural|paulina|dalia|helena|sabina/i.test(item.name))
+      || mexicanVoices.find(item => /^es-mx$/i.test(item.lang.replace('_', '-')))
+      || mexicanVoices.find(item => /^es-419$/i.test(item.lang.replace('_', '-')));
+    if (!voice) {
+      appendMessage('error', 'No encontré una voz mexicana instalada en este dispositivo. Nora no usará una voz de España. Instala Español (México) en los ajustes de voz del dispositivo y vuelve a intentarlo.');
+      return;
+    }
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
     speechButton.dataset.speaking = 'true';
     speechButton.textContent = 'Detener audio';
     activeSpeechButton = speechButton;
