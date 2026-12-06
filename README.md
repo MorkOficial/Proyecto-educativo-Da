@@ -7,7 +7,9 @@ Plataforma privada de aprendizaje de Ingeniería en Software y Sistemas Computac
 - Node.js 20+, Express y API CRUD para currículo, clases, ejercicios, evaluaciones, proyectos, competencias, progreso y conversaciones.
 - Currículo semilla con fundamentos de programación, sistemas, matemáticas discretas, bases de datos e ingeniería de software.
 - Interfaz adaptable para escritorio y móvil, con manifiesto PWA, caché del shell y sugerencia de instalación.
-- Tutor de estudio guiado integrado. Puede conectarse a cualquier servicio compatible con la API de chat completions mediante variables de entorno.
+- Nora es un tutor local guiado: adapta el ritmo, los ejemplos y la dificultad con feedback guardado en el servidor, sin proveedor externo ni cobro por respuesta. No es un modelo generativo entrenado; se basa en material curricular y reglas pedagógicas locales.
+- Puede leer respuestas en voz alta usando la voz española disponible en cada dispositivo; el audio no sale del navegador.
+- El proveedor generativo sigue opcional; al configurarlo, mensajes y contexto se envían a ese servicio y pueden tener un costo.
 - Persistencia JSON atómica en volumen de datos local.
 - Acceso privado con `APP_ACCESS_TOKEN`; la API no queda abierta cuando falta configuración.
 
@@ -31,7 +33,7 @@ Edita `.env` y define una clave larga y aleatoria para `APP_ACCESS_TOKEN`. Nunca
 | `PORT` | Puerto interno del servidor (3000 por omisión). |
 | `DATA_DIR` | Directorio privado de persistencia. |
 | `APP_ACCESS_TOKEN` | Clave de acceso para toda la API. Obligatoria. |
-| `AI_BASE_URL` | URL base de un proveedor compatible con `/chat/completions` (opcional). |
+| `AI_BASE_URL` | URL base de un proveedor compatible con `/chat/completions` (opcional; los mensajes salen del servidor al proveedor). |
 | `AI_API_KEY` | Clave privada del proveedor de IA (opcional). |
 | `AI_MODEL` | Identificador del modelo (opcional). |
 | `HOST_PORT` | Puerto loopback expuesto por Compose (3080 por omisión). |
