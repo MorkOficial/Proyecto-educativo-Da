@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export const collections = ['courses', 'teachers', 'lessons', 'labs', 'exercises', 'evaluations', 'projects', 'competencies', 'progress', 'conversations'];
+export const collections = ['courses', 'teachers', 'lessons', 'labs', 'exercises', 'evaluations', 'projects', 'competencies', 'progress', 'conversations', 'learnerProfiles'];
 
 const starter = {
   courses: [
@@ -53,7 +53,9 @@ const starter = {
     { id: 'comp-logica', courseId: 'matematicas-discretas', name: 'Razonamiento lógico', description: 'Formaliza condiciones y justifica conclusiones.' },
     { id: 'comp-datos', courseId: 'bases-de-datos', name: 'Modelado de datos', description: 'Diseña entidades, claves y restricciones coherentes.' },
     { id: 'comp-calidad', courseId: 'ingenieria-software', name: 'Comunicación de requisitos', description: 'Expresa necesidades en criterios verificables.' }
-  ], progress: [], conversations: []
+  ], progress: [], conversations: [], learnerProfiles: [
+    { id: 'learner-default', pace: 'brief', explanationStyle: 'visual-example', challengeLevel: 1, understoodCount: 0, updatedAt: null }
+  ]
 };
 
 export function createStore(directory) {
@@ -74,7 +76,13 @@ export function createStore(directory) {
       state = structuredClone(starter);
       await persist();
     }
-    for (const name of collections) if (!Array.isArray(state[name])) state[name] = [];
+    let migrated = false;
+    for (const name of collections) if (!Array.isArray(state[name])) { state[name] = []; migrated = true; }
+    if (state.learnerProfiles.length === 0) {
+      state.learnerProfiles.push(structuredClone(starter.learnerProfiles[0]));
+      migrated = true;
+    }
+    if (migrated) await persist();
   }
   function serialize(operation) {
     const next = chain.then(operation);
@@ -105,3 +113,4 @@ export function createStore(directory) {
     }); }
   };
 }
+
