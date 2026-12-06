@@ -141,7 +141,7 @@ $('#ask-form').addEventListener('submit', async event => {
   event.preventDefault(); const input = $('#question'); const message = input.value.trim(); if (!message) return;
   stopTutorSpeech();
   const box = $('#conversation'); box.querySelectorAll('.tutor-feedback').forEach(item => item.remove()); appendMessage('user', message); input.value = '';
-  const submit = event.currentTarget.querySelector('button'); submit.disabled = true;
+  const submit = event.currentTarget.querySelector('button[type="submit"]'); submit.disabled = true;
   const thinking = document.createElement('p'); thinking.className = 'message assistant thinking'; thinking.setAttribute('aria-label', 'Nora está preparando su respuesta'); thinking.innerHTML = '<span></span><span></span><span></span>'; box.append(thinking); box.scrollTop = box.scrollHeight;
   if (voiceRecognition && voiceListening) { voiceRecognition.abort(); voiceListening = false; voiceInput.setAttribute('aria-pressed', 'false'); voiceInput.textContent = '🎙 Hablarle'; }
   try { const result = await api('/api/tutor', { method: 'POST', body: JSON.stringify({ message }) }); thinking.remove(); appendMessage('assistant', result.answer, true); if (voiceEnabled) await speakTutorText(result.answer); }
