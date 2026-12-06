@@ -167,6 +167,8 @@ updateVoiceToggle();
 if (voiceEnabled) voiceStatus.textContent = 'La lectura está encendida: Nora hablará después de cada respuesta. Usa “Probar sonido de Nora” para verificar el audio.';
 $('#voice-test').addEventListener('click', async () => { await speakTutorText('Hola, soy Nora. ¿Ya me escuchas? Cuando me escribas o me hables, te responderé en voz alta.'); });
 voiceInput.addEventListener('click', () => {
+  // The push-to-talk control is also Nora's interruption signal.
+  stopTutorSpeech();
   if (voiceListening && voiceRecognition) {
     voiceRecognition.stop();
     voiceStatus.textContent = 'Termino de escuchar…';
@@ -283,4 +285,3 @@ let installPrompt; window.addEventListener('beforeinstallprompt', event => { eve
 $('#install').addEventListener('click', async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 load().catch(error => { $('#courses').innerHTML = `<div class="panel error-panel">${escapeHtml(error.message)}<br><small>Revisa que el servidor esté en marcha y vuelve a cargar.</small></div>`; });
-

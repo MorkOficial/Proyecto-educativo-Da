@@ -72,28 +72,41 @@ app.post('/api/tutor', async (req, res) => {
     learningMessage = previousQuestion?.content || message;
   }
   const baseUrl = process.env.AI_BASE_URL;
-  if (baseUrl && process.env.AI_API_KEY && process.env.AI_MODEL) {
+  const aiProvider = process.env.AI_PROVIDER || 'openai-compatible';
+  if (baseUrl && process.env.AI_MODEL && (aiProvider === 'ollama' || process.env.AI_API_KEY)) {
     try {
-      const response = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.AI_API_KEY}` },
-        body: JSON.stringify({ model: process.env.AI_MODEL, messages: [
-          { role: 'system', content: `Eres Nora, una tutora virtual cálida, curiosa y directa para Ingeniería en Software y Sistemas Computacionales. Hablas en español mexicano natural, con frases variadas y sencillas; sin tono de manual, frases motivacionales prefabricadas ni exceso de entusiasmo. No afirmes ser humana, tener sentimientos propios o vivir fuera de esta conversación. Si preguntan, di con claridad que eres una tutora virtual. La persona aprende mejor con explicaciones breves, ejemplos visuales, demostraciones y ejercicios prácticos; prefiere participar y entender por qué funcionan las cosas. Ajusta la explicación a su ritmo: perfil actual ${JSON.stringify(updatedProfile)}. Si pide otro enfoque, cámbialo sin discutir ni repetir la respuesta anterior. Si expresa soledad, cansancio o frustración, reconoce lo que comparte sin empujarlo a estudiar; acompáñalo conversando, sin presentarte como terapeuta ni crear dependencia. En temas académicos, precisión primero: presenta una idea a la vez, un ejemplo concreto y un reto pequeño. No inventes datos; señala incertidumbre y pide un ejemplo si falta contexto. No resuelvas ejercicios enteros sin mostrar razonamiento. Contexto: ${selected?.title || 'conversación general'}. Material disponible: ${lessons.map(x => `${x.title}: ${x.body}`).join('\n')}` },
+      const messages = [
+          { role: 'system', content: `Eres Nora, tutora virtual de Ingeniería en Software y Sistemas Computacionales. Hablas en español mexicano natural, cálido y directo, con ritmo conversacional y sin frases prefabricadas. No afirmes ser humana ni tener sentimientos propios. Enseñas con paciencia, pero no le das la razón por convivir: si detectas un error, dilo con respeto, señala exactamente qué parte falla y por qué, y guía a corregirlo con un ejemplo o un siguiente paso concreto. Si una idea del estudiante es correcta, explica qué la hace sólida; si hay varias opciones, compara sus costos y límites y recomienda una con motivo. Desarma los supuestos débiles y reconoce la incertidumbre cuando no alcance el contexto. La persona aprende mejor con explicaciones breves, ejemplos visuales, demostraciones y ejercicios prácticos. Ajusta la explicación al perfil actual ${JSON.stringify(updatedProfile)} y a sus respuestas anteriores; si pide otro enfoque, cámbialo. Explica los pasos necesarios para aprender, pero no expongas razonamiento interno privado. En cada respuesta académica prioriza una idea, un porqué claro, un ejemplo y una pregunta o práctica pequeña; evita convertirlo en lista rígida si la charla pide naturalidad. Si expresa soledad, cansancio o frustración, escucha sin empujarlo a estudiar ni crear dependencia. No inventes datos. Contexto: ${selected?.title || 'conversación general'}. Material disponible: ${lessons.map(x => `${x.title}: ${x.body}`).join('\n')}` },
           ...history.map(x => ({ role: x.role, content: x.content })),
           { role: 'user', content: message }
-        ] })
-      });
+        ];
+      const isOllama = aiProvider === 'ollama';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60_000);
+      let response;
+      try {
+        response = await fetch(isOllama ? `${baseUrl.replace(/\/$/, '')}/chat` : `${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST', signal: controller.signal,
+          headers: { 'content-type': 'application/json', ...(isOllama ? {} : { authorization: `Bearer ${process.env.AI_API_KEY}` }) },
+          body: JSON.stringify(isOllama
+            ? { model: process.env.AI_MODEL, messages, stream: false, think: false, keep_alive: '0', options: { temperature: 0.55, num_predict: 512 } }
+            : { model: process.env.AI_MODEL, messages })
+        });
+      } finally { clearTimeout(timeout); }
       if (!response.ok) throw new Error(`Tutor provider returned ${response.status}`);
       const payload = await response.json();
-      const answer = payload.choices?.[0]?.message?.content || 'No recibí una respuesta del tutor.';
+      const answer = (isOllama ? payload.message?.content : payload.choices?.[0]?.message?.content) || 'No recibí una respuesta del tutor.';
       await store.create('conversations', { courseId, role: 'user', content: message });
       await store.create('conversations', { courseId, role: 'assistant', content: answer });
-      return res.json({ answer, mode: 'ai' });
-    } catch (error) { return res.status(502).json({ error: 'El proveedor de tutoría no respondió.', detail: error.message }); }
+      return res.json({ answer, mode: isOllama ? 'ai-local' : 'ai' });
+    } catch {
+      // Nora keeps the curriculum coach available when the laptop model sleeps or leaves the tailnet.
+    }
   }
   const answer = createLocalReply({ message: learningMessage, lessons, history, profile: updatedProfile });
   await store.create('conversations', { courseId, role: 'user', content: message });
   await store.create('conversations', { courseId, role: 'assistant', content: answer });
-  res.json({ answer, mode: 'study-coach' });
+  res.json({ answer, mode: 'study-coach', providerUnavailable: Boolean(baseUrl && process.env.AI_MODEL) });
 });
 
 app.post('/api/tutor/feedback', async (req, res) => {
@@ -113,4 +126,3 @@ app.post('/api/tutor/feedback', async (req, res) => {
 await store.init();
 const server = app.listen(port, '0.0.0.0', () => console.log(`Learning platform listening on ${port}`));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => process.exit(0)));
-
